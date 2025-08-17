@@ -5,7 +5,7 @@ from aiogram.types import Message
 
 from utils.file_manager import read_json, check_user, write_json
 from utils.states import Registration, Schedule, AddHomework
-from utils.keyboards import classes_keyboard, remove_buttons, days_keyboard
+from utils.keyboards import classes_keyboard, remove_buttons, days_keyboard, subjects_keyboard
 
 router = Router()
 
@@ -121,3 +121,69 @@ async def show_day_schedule(message: Message, state: FSMContext):
     await state.clear()
 
 
+# В student.py
+@router.message(Command("add_hw"))
+async def add_homework_command(message: Message, state: FSMContext):
+    user_id = str(message.from_user.id)
+    users = read_json("data/users.json")
+
+    if user_id not in users:
+        await message.answer("❌ Сначала зарегистрируйтесь через /start")
+        return
+
+    # Сохраняем класс пользователя
+    user_class = users[user_id]["class"]
+    await state.update_data(user_class=user_class, user_id=user_id)
+
+    await message.answer(
+        "📚 Выберите предмет:",
+        reply_markup=subjects_keyboard(user_class)
+    )
+    await state.set_state(AddHomework.choosing_subject)
+
+
+@router.message(AddHomework.choosing_subject)
+async def process_subject_choice(message: Message, state: FSMContext):
+    data = await state.get_data()
+    valid_subjects = read_json("data/school_structure.json")["classes"][data["user_class"]]["subjects"]
+
+    if message.text not in valid_subjects:
+        await message.answer("❌ Пожалуйста, выберите предмет из списка кнопок")
+        return
+
+    # Сохраняем предмет
+    await state.update_data(subject=message.text)
+
+    await message.answer(
+        f"✏ Хорошо! Теперь напишите задание по предмету «{message.text}»:",
+        reply_markup=remove_buttons()
+    )
+    await state.set_state(AddHomework.entering_homework)
+
+
+@router.message(AddHomework.entering_homework)
+async def process_homework_text(message: Message, state: FSMContext):
+    data = await state.get_data()
+
+    # Загружаем существующие ДЗ
+    homework_data = read_json("data/homework.json")
+
+    # Если для класса нет записей — создаём
+    if data["user_class"] not in homework_data:
+        homework_data[data["user_class"]] = {}
+
+    # Если для предмета нет записей — создаём
+    if data["subject"] not in homework_data[data["user_class"]]:
+        homework_data[data["user_class"]][data["subject"]] = []
+
+    # Добавляем новое задание
+    homework_data[data["user_class"]][data["subject"]].append({
+        "text": message.text,
+        "author": data["user_id"]
+    })
+
+    # Сохраняем в файл
+    write_json("data/homework.json", homework_data)
+
+    await message.answer("✅ Домашнее задание сохранено!")
+    await state.clear()

@@ -10,4 +10,4 @@ class Schedule(StatesGroup):
 
 class AddHomework(StatesGroup):
     choosing_subject = State()
-    entering_task = State()
+    entering_homework = State()
