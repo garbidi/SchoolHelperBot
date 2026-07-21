@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Секреты и конфигурация
+config.py
+.env
+*.json.creds
+creds.json
+service_account.json
+
+# IDE
+.idea/
+.vscode/
+
+# Логи и временные файлы
+*.log
+bot_logs.txt
+*.sqlite3
+*.db
+
+# ОС
+.DS_Store
+Thumbs.db
